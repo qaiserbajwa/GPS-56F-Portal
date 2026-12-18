@@ -1,1 +1,347 @@
-// not file//
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPS 56/F Digital School Record Management Portal | Tehsil Chishtian</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: { DEFAULT: '#0F2A4A', light: '#1B3F6B', dark: '#091A2E' },
+            tealaccent: { DEFAULT: '#0D9488', light: '#14B8A6', dark: '#0F766E' }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div>
+        <p class="font-bold text-navy text-base">GPS 56/F Portal</p>
+        <p class="text-xs text-slate-500">Markaz 16, Tehsil Chishtian</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="sync-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-medium">
+          Connecting Firestore...
+        </span>
+        <span class="text-xs text-slate-600 hidden sm:inline">Qaiser Mahmood (Head Teacher)</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Hero -->
+    <section class="bg-navy text-white rounded-2xl p-6 sm:p-8 shadow">
+      <p class="text-xs uppercase tracking-wider text-tealaccent-light font-semibold">GPS 56/F Chishtian</p>
+      <h1 class="text-2xl sm:text-4xl font-bold mt-1">Digital Admin Hub</h1>
+      <p class="text-slate-200 text-sm mt-2">
+        Records are synced to Cloud Firestore (<code>school-record-gps-56f</code>) with offline browser fallback.
+      </p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 text-center">
+        <div class="bg-white/10 rounded-xl p-3">
+          <p id="stat-total" class="text-xl font-bold">0</p>
+          <p class="text-xs text-slate-200">Total Records</p>
+        </div>
+        <div class="bg-white/10 rounded-xl p-3">
+          <p id="stat-bills" class="text-xl font-bold">0</p>
+          <p class="text-xs text-slate-200">Bills</p>
+        </div>
+        <div class="bg-white/10 rounded-xl p-3">
+          <p id="stat-staff" class="text-xl font-bold">0</p>
+          <p class="text-xs text-slate-200">Staff</p>
+        </div>
+        <div class="bg-white/10 rounded-xl p-3">
+          <p id="stat-certs" class="text-xl font-bold">0</p>
+          <p class="text-xs text-slate-200">Certificates</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+      <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3" id="tabs">
+        <button data-tab="school" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-navy text-white">School Record</button>
+        <button data-tab="nsb" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700">NSB Record</button>
+        <button data-tab="staff" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700">Staff Record</button>
+        <button data-tab="bills" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700">Bijli ke Bills (PDF)</button>
+        <button data-tab="certificates" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700">Training Certificates</button>
+      </div>
+
+      <!-- Form -->
+      <form id="record-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Document Title</label>
+          <input id="doc-title" type="text" required placeholder="e.g., NSB Reconciliation July 2026"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Reference / Notes / Amount</label>
+          <input id="doc-meta" type="text" placeholder="e.g., PKR 45,000 / SMC Verified"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+          <input id="doc-date" type="date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Select File (Optional, &lt; 700 KB for cloud)</label>
+          <input id="doc-file" type="file" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+        </div>
+        <div class="sm:col-span-2 flex items-center justify-between gap-3">
+          <p id="form-msg" class="text-xs text-slate-500"></p>
+          <button type="submit" class="px-5 py-2.5 rounded-lg bg-tealaccent hover:bg-tealaccent-dark text-white text-sm font-semibold">
+            Upload to Firestore Vault
+          </button>
+        </div>
+      </form>
+
+      <!-- Search & Table -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <input id="search-input" type="text" placeholder="Search records by title, notes, or date..."
+            class="w-full sm:w-80 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <span id="rec-count" class="text-xs text-slate-500">0 records</span>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Title</th>
+                <th class="px-4 py-3">Details</th>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="records-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <p id="empty-state" class="text-center text-sm text-slate-400 py-6 hidden">No records found in this category.</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // REPLACE with your exact Firebase Web App config from Project Settings
+    const firebaseConfig = {
+      apiKey: "AIzaSyBruIZ0maPJjTV4LN6tRetDOxF278L1t9s",
+      authDomain: "school-record-gps-56f.firebaseapp.com",
+      projectId: "school-record-gps-56f",
+      storageBucket: "school-record-gps-56f.firebasestorage.app",
+      messagingSenderId: "36153188258",
+      appId: "1:36153188258:web:ccd381d7dd18e0767c9cfb"
+    };
+
+    const LOCAL_KEY = "gps56f_records_cache_v1";
+    const COLLECTION_NAME = "gps56f_records";
+
+    let currentTab = "school";
+    let allRecords = loadLocalCache();
+    let db = null;
+
+    const statusEl = document.getElementById("sync-status");
+    const form = document.getElementById("record-form");
+    const msgEl = document.getElementById("form-msg");
+    const searchEl = document.getElementById("search-input");
+    const tbody = document.getElementById("records-table-body");
+    const emptyEl = document.getElementById("empty-state");
+    const recCountEl = document.getElementById("rec-count");
+
+    document.getElementById("doc-date").valueAsDate = new Date();
+
+    function loadLocalCache() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalCache(items) {
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+      } catch {}
+    }
+
+    function setStatus(text, ok) {
+      statusEl.textContent = text;
+      statusEl.className = ok
+        ? "text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-medium"
+        : "text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-medium";
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updateStats() {
+      document.getElementById("stat-total").textContent = allRecords.length;
+      document.getElementById("stat-bills").textContent = allRecords.filter(r => r.category === "bills").length;
+      document.getElementById("stat-staff").textContent = allRecords.filter(r => r.category === "staff").length;
+      document.getElementById("stat-certs").textContent = allRecords.filter(r => r.category === "certificates").length;
+    }
+
+    function renderTable() {
+      const q = searchEl.value.trim().toLowerCase();
+      const rows = allRecords.filter(item =>
+        item.category === currentTab &&
+        (!q || JSON.stringify(item).toLowerCase().includes(q))
+      );
+
+      recCountEl.textContent = `${rows.length} record(s)`;
+      updateStats();
+
+      if (!rows.length) {
+        tbody.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+      emptyEl.classList.add("hidden");
+
+      tbody.innerHTML = rows.map(item => `
+        <tr>
+          <td class="px-4 py-3 font-medium text-navy">${escapeHtml(item.title)}</td>
+          <td class="px-4 py-3 text-slate-600">${escapeHtml(item.meta || "-")}</td>
+          <td class="px-4 py-3 text-slate-500 whitespace-nowrap">${escapeHtml(item.date || "-")}</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+            ${item.fileData ? `<button onclick="window.__dlRecord('${item.id}')" class="px-2.5 py-1 rounded bg-tealaccent text-white text-xs">Download</button>` : ""}
+            <button onclick="window.__delRecord('${item.id}')" class="px-2.5 py-1 rounded bg-rose-100 text-rose-700 text-xs">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    window.__dlRecord = (id) => {
+      const rec = allRecords.find(r => r.id === id);
+      if (!rec || !rec.fileData) return;
+      const a = document.createElement("a");
+      a.href = rec.fileData;
+      a.download = rec.fileName || `${rec.title}.bin`;
+      a.click();
+    };
+
+    window.__delRecord = async (id) => {
+      allRecords = allRecords.filter(r => r.id !== id);
+      saveLocalCache(allRecords);
+      renderTable();
+      if (db) {
+        try {
+          await deleteDoc(doc(db, COLLECTION_NAME, id));
+        } catch (err) {
+          msgEl.textContent = "Local deleted; Firestore delete error: " + err.message;
+        }
+      }
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.className = "tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700";
+        });
+        btn.className = "tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-navy text-white";
+        renderTable();
+      });
+    });
+
+    searchEl.addEventListener("input", renderTable);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msgEl.textContent = "Saving...";
+
+      const title = document.getElementById("doc-title").value.trim();
+      const meta = document.getElementById("doc-meta").value.trim();
+      const date = document.getElementById("doc-date").value;
+      const file = document.getElementById("doc-file").files[0];
+
+      let fileData = null;
+      let fileName = null;
+      if (file) {
+        fileName = file.name;
+        if (file.size <= 700 * 1024) {
+          fileData = await readFileAsDataUrl(file);
+        } else {
+          msgEl.textContent = "File > 700 KB: text record synced to Firestore; keep large PDFs in Drive.";
+        }
+      }
+
+      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const record = {
+        id,
+        category: currentTab,
+        title,
+        meta,
+        date,
+        fileName,
+        fileData,
+        createdAt: Date.now()
+      };
+
+      allRecords = [record, ...allRecords];
+      saveLocalCache(allRecords);
+      renderTable();
+
+      if (db) {
+        try {
+          await setDoc(doc(db, COLLECTION_NAME, id), record);
+          msgEl.textContent = "Saved to Firestore cloud.";
+        } catch (err) {
+          msgEl.textContent = "Firestore error (check Rules): " + err.message;
+        }
+      } else {
+        msgEl.textContent = "Saved locally (Firestore config pending).";
+      }
+
+      form.reset();
+      document.getElementById("doc-date").valueAsDate = new Date();
+    });
+
+    // Init Firestore
+    try {
+      if (!firebaseConfig.apiKey.startsWith("PASTE_")) {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        const q = query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"));
+        onSnapshot(q, (snap) => {
+          allRecords = snap.docs.map(d => d.data());
+          saveLocalCache(allRecords);
+          renderTable();
+          setStatus("Firestore Synced", true);
+        }, (err) => {
+          setStatus("Firestore Rule/Auth Check", false);
+          msgEl.textContent = "Firestore listener error: " + err.message;
+        });
+      } else {
+        setStatus("Add apiKey in code", false);
+        renderTable();
+      }
+    } catch (err) {
+      setStatus("Firestore Init Error", false);
+      renderTable();
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
